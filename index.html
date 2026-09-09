@@ -27,20 +27,21 @@
           <input id="password" name="password" type="password" autocomplete="current-password" required />
 
           <button type="submit" disabled>Sign in</button>
-          <p id="login-status" class="status" role="status">Sign in is not connected yet. This is the initial project layout.</p>
+          <p id="login-status" class="status" role="status">Use your Zone01 credentials to sign in.</p>
         </form>
         <noscript><p>JavaScript is required to use this application.</p></noscript>
       </section>
 
-      <!-- This screen will become visible after authentication is implemented. -->
       <section id="profile-view" aria-labelledby="profile-title" hidden>
         <div class="profile-header">
           <div>
             <p class="eyebrow">Your learning journey</p>
-            <h1 id="profile-title">My profile</h1>
+            <h1 id="profile-title" tabindex="-1">My profile</h1>
           </div>
-          <button id="logout-button" type="button" disabled>Log out</button>
+          <button id="logout-button" type="button">Log out</button>
         </div>
+        <p id="profile-status" class="status" role="status"></p>
+        <button id="retry-profile" type="button" hidden>Try loading profile again</button>
         <div class="summary-grid">
           <article class="card"><h2>User information</h2><p id="user-summary">Not loaded</p></article>
           <article class="card"><h2>Total XP</h2><p id="xp-summary">Not loaded</p></article>
