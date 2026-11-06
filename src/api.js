@@ -57,8 +57,28 @@ export async function graphql(token, query, variables = {}) {
 }
 
 export async function fetchUser(token) {
-  const data = await graphql(token, "query MyProfile { user { id login } }");
+  const data = await graphql(token, "query MyProfile { user { id login auditRatio totalUp totalDown } }");
   const user = data.user?.[0];
   if (!user || typeof user.login !== "string" || user.id == null) throw new Error("No user profile was found for this account.");
   return user;
+}
+
+export async function fetchTotalXP(token, userId) {
+  const data = await graphql(
+    token,
+    `query TotalXP($userId: Int!) {
+      transaction_aggregate(
+        where: { userId: { _eq: $userId }, type: { _eq: "xp" } }
+      ) {
+        aggregate {
+          sum {
+            amount
+          }
+        }
+      }
+    }`,
+    { userId },
+  );
+
+  return data.transaction_aggregate?.aggregate?.sum?.amount ?? 0;
 }
