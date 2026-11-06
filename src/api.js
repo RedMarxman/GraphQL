@@ -82,3 +82,25 @@ export async function fetchTotalXP(token, userId) {
 
   return data.transaction_aggregate?.aggregate?.sum?.amount ?? 0;
 }
+
+export async function fetchXPTransactions(token, userId) {
+  const data = await graphql(
+    token,
+    `query XPTransactions($userId: Int!) {
+      transaction(
+        where: { userId: { _eq: $userId }, type: { _eq: "xp" } }
+        order_by: { createdAt: asc }
+      ) {
+        amount
+        createdAt
+        object {
+          name
+          type
+        }
+      }
+    }`,
+    { userId },
+  );
+
+  return data.transaction;
+}
