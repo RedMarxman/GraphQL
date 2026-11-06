@@ -1,4 +1,4 @@
-import { AuthenticationError, fetchUser, signIn } from "./api.js";
+import { AuthenticationError, fetchUser, signIn, fetchTotalXP } from "./api.js";
 import { clearSession, readSession, saveSession, tokenExpiry } from "./session.js";
 
 const loginForm = document.querySelector("#login-form");
@@ -10,6 +10,8 @@ const loginView = document.querySelector("#login-view");
 const profileView = document.querySelector("#profile-view");
 const profileStatus = document.querySelector("#profile-status");
 const userSummary = document.querySelector("#user-summary");
+const xpSummary = document.querySelector("#xp-summary");
+const auditSummary = document.querySelector("#audit-summary");
 const retryButton = document.querySelector("#retry-profile");
 let expiryTimer;
 let revision = 0;
@@ -58,8 +60,12 @@ async function showProfile(token) {
   document.querySelector("#profile-title").focus();
   try {
     const user = await fetchUser(token);
+    const totalXP = await fetchTotalXP(token, user.id);
     if (currentRevision !== revision) return;
     userSummary.textContent = `${user.login} · ID: ${user.id}`;
+    xpSummary.textContent = totalXP.toLocaleString();
+    auditSummary.textContent =
+  `Ratio: ${user.auditRatio.toFixed(2)} · Given: ${user.totalUp.toLocaleString()} · Received: ${user.totalDown.toLocaleString()}`;
     profileStatus.textContent = "";
   } catch (error) {
     if (currentRevision !== revision) return;
