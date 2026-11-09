@@ -97,6 +97,14 @@ function setBusy(busy) {
   loginButton.textContent = busy ? "Signing in…" : "Sign in";
 }
 
+function clearProfileContent() {
+  userSummary.textContent = "Not loaded";
+  xpSummary.textContent = "Not loaded";
+  auditSummary.textContent = "Not loaded";
+  showEmptyChart(progressChart, "Your progress chart will appear here.");
+  showEmptyChart(projectChart, "Your project chart will appear here.");
+}
+
 function endSession(message = "You have been logged out.") {
   revision += 1;
   clearTimeout(expiryTimer);
@@ -105,7 +113,7 @@ function endSession(message = "You have been logged out.") {
   setBusy(false);
   profileView.hidden = true;
   loginView.hidden = false;
-  userSummary.textContent = "Not loaded";
+  clearProfileContent();
   profileStatus.textContent = "";
   retryButton.hidden = true;
   loginStatus.textContent = message;
@@ -150,6 +158,7 @@ function groupProjectXP(transactions) {
 async function showProfile(token) {
   if (!watchExpiry(token)) return;
   const currentRevision = ++revision;
+  clearProfileContent();
   loginView.hidden = true;
   profileView.hidden = false;
   profileStatus.textContent = "Loading your profile…";
