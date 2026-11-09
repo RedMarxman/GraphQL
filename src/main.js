@@ -13,8 +13,81 @@ const userSummary = document.querySelector("#user-summary");
 const xpSummary = document.querySelector("#xp-summary");
 const auditSummary = document.querySelector("#audit-summary");
 const retryButton = document.querySelector("#retry-profile");
+const progressChart = document.querySelector("#xp-progress-chart");
+const projectChart = document.querySelector("#xp-project-chart");
 let expiryTimer;
 let revision = 0;
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgElement(name, attributes = {}, label) {
+  const element = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (label) element.textContent = label;
+  return element;
+}
+
+function showEmptyChart(container, message) {
+  container.replaceChildren();
+  const note = document.createElement("p");
+  note.textContent = message;
+  container.append(note);
+}
+
+function renderProgressChart(dailyXP) {
+  if (!dailyXP.length) return showEmptyChart(progressChart, "No XP transactions to chart yet.");
+
+  const width = 640;
+  const height = 280;
+  const pad = { top: 24, right: 24, bottom: 48, left: 64 };
+  const plotWidth = width - pad.left - pad.right;
+  const plotHeight = height - pad.top - pad.bottom;
+  let runningTotal = 0;
+  const points = dailyXP.map((entry) => {
+    runningTotal += entry.amount;
+    return { ...entry, total: runningTotal };
+  });
+  const maximum = points.at(-1).total || 1;
+  const x = (index) => pad.left + (points.length === 1 ? plotWidth / 2 : index * plotWidth / (points.length - 1));
+  const y = (value) => pad.top + plotHeight - value / maximum * plotHeight;
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Cumulative XP earned over time" });
+  svg.append(svgElement("line", { x1: pad.left, y1: pad.top + plotHeight, x2: width - pad.right, y2: pad.top + plotHeight, class: "chart-axis" }));
+  const path = points.map((point, index) => `${index ? "L" : "M"} ${x(index)} ${y(point.total)}`).join(" ");
+  svg.append(svgElement("path", { d: path, class: "chart-line" }));
+  points.forEach((point, index) => {
+    const circle = svgElement("circle", { cx: x(index), cy: y(point.total), r: 4, class: "chart-point" });
+    circle.append(svgElement("title", {}, `${point.date}: ${point.total.toLocaleString()} total XP`));
+    svg.append(circle);
+  });
+  svg.append(svgElement("text", { x: pad.left, y: height - 12, class: "chart-label" }, points[0].date));
+  svg.append(svgElement("text", { x: width - pad.right, y: height - 12, "text-anchor": "end", class: "chart-label" }, points.at(-1).date));
+  svg.append(svgElement("text", { x: pad.left, y: 16, class: "chart-label" }, `${maximum.toLocaleString()} XP`));
+  progressChart.replaceChildren(svg);
+}
+
+function renderProjectChart(projectXP) {
+  if (!projectXP.length) return showEmptyChart(projectChart, "No project XP transactions found.");
+
+  const entries = [...projectXP].sort((a, b) => b.amount - a.amount).slice(0, 8);
+  const width = 640;
+  const rowHeight = 38;
+  const height = Math.max(100, entries.length * rowHeight + 20);
+  const labelWidth = 190;
+  const barWidth = width - labelWidth - 80;
+  const maximum = entries[0].amount || 1;
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "XP earned by project, top eight projects" });
+
+  entries.forEach((entry, index) => {
+    const y = index * rowHeight + 8;
+    const label = entry.name.length > 26 ? `${entry.name.slice(0, 23)}…` : entry.name;
+    svg.append(svgElement("text", { x: labelWidth - 12, y: y + 18, "text-anchor": "end", class: "chart-label" }, label));
+    const bar = svgElement("rect", { x: labelWidth, y, width: Math.max(2, entry.amount / maximum * barWidth), height: 22, rx: 5, class: "chart-bar" });
+    bar.append(svgElement("title", {}, `${entry.name}: ${entry.amount.toLocaleString()} XP`));
+    svg.append(bar);
+    svg.append(svgElement("text", { x: labelWidth + barWidth + 10, y: y + 17, class: "chart-label" }, entry.amount.toLocaleString()));
+  });
+  projectChart.replaceChildren(svg);
+}
 
 function setBusy(busy) {
   loginForm.setAttribute("aria-busy", String(busy));
@@ -89,8 +162,8 @@ async function showProfile(token) {
     const dailyXP = groupXPByDate(transactions);
     const projectXP = groupProjectXP(transactions);
     if (currentRevision !== revision) return;
-    console.log("Daily XP:", dailyXP);
-    console.log("Project XP:", projectXP);
+    renderProgressChart(dailyXP);
+    renderProjectChart(projectXP);
     userSummary.textContent = `${user.login} · ID: ${user.id}`;
     xpSummary.textContent = totalXP.toLocaleString();
     auditSummary.textContent =
