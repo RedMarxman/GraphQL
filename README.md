@@ -4,7 +4,7 @@ A learning project that will display an authenticated student's school data usin
 
 ## Current state
 
-The app uses plain HTML, CSS, and JavaScript modules with no package dependencies or build step. Login accepts a username or email and password, requests a JWT using Basic authentication, then fetches the student's ID and username using a Bearer-authenticated GraphQL query. XP, audits, and charts remain placeholders.
+The app uses plain HTML, CSS, and JavaScript modules with no package dependencies or build step. Login accepts a username or email and password, requests a JWT using Basic authentication, then fetches the student's profile and XP data using Bearer-authenticated GraphQL queries. The profile displays user information, total XP, audit information, and two SVG charts: cumulative XP over time and XP by project.
 
 The JWT is kept in browser session storage so refreshes preserve login in that tab. If storage is unavailable, the app uses memory until refresh. Passwords are never stored. Logout clears the session and profile. Expired or rejected tokens return the user to login; other profile request failures offer a retry. JWT decoding only reads expiry; the school API validates authorization.
 
@@ -37,15 +37,71 @@ node --test tests/auth.test.mjs
 
 In the browser, verify username login, email login, incorrect credentials, refresh, logout, and an offline profile request. These automated checks do not verify the live school service or browser CORS behavior. Use your own credentials in the local app, not in source code or chat.
 
-## Implementation order
+## Verify GraphQL data in GraphiQL
 
-1. Explore the platform schema and confirm the fields and filters needed.
-2. Implement username/email login, JWT session handling, and logout — implemented; live login verification remains.
-3. Add a GraphQL request helper with network and GraphQL error handling — implemented.
-4. Query user information, XP, and audits using normal queries, arguments, and nesting.
-5. Validate statistics against the school platform.
-6. Render the profile and two SVG charts: cumulative XP over time and XP by project.
-7. Add loading, empty, and error states; check accessibility and mobile layouts.
-8. Test the full flow and deploy the static site.
+Open [Zone01 GraphiQL](https://platform.zone01.gr/graphiql/) while signed in to the school platform. Use the query editor for GraphQL, and the **Query Variables** panel for the JSON variables. Queries run with the signed-in account's authorization, so they return that account's permitted data.
+
+First, run a normal query to find the numeric ID for the signed-in user:
+
+```graphql
+query MyProfile {
+  user {
+    id
+    login
+    auditRatio
+    totalUp
+    totalDown
+  }
+}
+```
+
+Then use that `id` as `userId` in the Query Variables panel (replace `123` below):
+
+```json
+{
+  "userId": 123
+}
+```
+
+Run this argument-based, nested query to inspect the XP total and its source transactions:
+
+```graphql
+query CheckXP($userId: Int!) {
+  transaction_aggregate(
+    where: { userId: { _eq: $userId }, type: { _eq: "xp" } }
+  ) {
+    aggregate {
+      sum {
+        amount
+      }
+    }
+    nodes {
+      amount
+      createdAt
+      object {
+        name
+        type
+      }
+    }
+  }
+}
+```
+
+Compare `aggregate.sum.amount` with **Total XP** and the final value on **XP over time**. The nested `object` fields show the name and type used to group chart data. To inspect only project XP, add this condition inside `where` and keep the other filters:
+
+```graphql
+object: { type: { _eq: "project" } }
+```
+
+The **XP by project** chart groups those project transactions by `object.name`, sums their `amount`, and displays the eight largest totals. When checking a bar against GraphiQL, add the amounts for rows with the same project name. If GraphiQL reports a validation error, confirm the numeric ID and that the variable type is `Int!`.
+
+## Project checklist
+
+- [x] Username/email login, JWT session handling, and logout.
+- [x] GraphQL queries for user data and XP, including normal, argument-based, and nested queries.
+- [x] Profile summary and two SVG statistics charts.
+- [ ] Verify live data and chart totals using the GraphiQL instructions above.
+- [ ] Check the full flow, accessibility, and mobile layout.
+- [ ] Deploy the static site and verify the hosted profile.
 
 Never commit passwords or JWTs. The addresses in `src/config.js` are public and do not grant access to user data.
