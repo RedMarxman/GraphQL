@@ -1,4 +1,4 @@
-import { AuthenticationError, fetchUser, signIn, fetchTotalXP } from "./api.js";
+import { AuthenticationError, fetchUser, signIn, fetchTotalXP, fetchXPTransactions } from "./api.js";
 import { clearSession, readSession, saveSession, tokenExpiry } from "./session.js";
 
 const loginForm = document.querySelector("#login-form");
@@ -50,6 +50,30 @@ function watchExpiry(token) {
   return true;
 }
 
+function groupXPByDate(transactions) {
+  const totals = new Map();
+
+  for (const transaction of transactions) {
+    const date = new Date(transaction.createdAt).toISOString().slice(0, 10);
+    totals.set(date, (totals.get(date) ?? 0) + transaction.amount);
+  }
+
+  return [...totals].map(([date, amount]) => ({ date, amount }));
+}
+
+function groupProjectXP(transactions) {
+  const totals = new Map();
+
+  for (const transaction of transactions) {
+    if (transaction.object?.type !== "project") continue;
+
+    const name = transaction.object.name ?? "Unknown project";
+    totals.set(name, (totals.get(name) ?? 0) + transaction.amount);
+  }
+
+  return [...totals].map(([name, amount]) => ({ name, amount }));
+}
+
 async function showProfile(token) {
   if (!watchExpiry(token)) return;
   const currentRevision = ++revision;
@@ -61,7 +85,12 @@ async function showProfile(token) {
   try {
     const user = await fetchUser(token);
     const totalXP = await fetchTotalXP(token, user.id);
+    const transactions = await fetchXPTransactions(token, user.id);
+    const dailyXP = groupXPByDate(transactions);
+    const projectXP = groupProjectXP(transactions);
     if (currentRevision !== revision) return;
+    console.log("Daily XP:", dailyXP);
+    console.log("Project XP:", projectXP);
     userSummary.textContent = `${user.login} · ID: ${user.id}`;
     xpSummary.textContent = totalXP.toLocaleString();
     auditSummary.textContent =
